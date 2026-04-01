@@ -15,15 +15,16 @@ from pathlib import Path
 from datetime import datetime
 
 class SnapmakerU1Flasher:
-    VERSION = "2.2.3"
+    VERSION = "2.3.0"
     APP_NAME = "Snapmaker U1 Firmware Flasher"
-    
+
     # GitHub config - Check paxx12's repo for FIRMWARE updates
     # (The flasher app itself is at kbaker827/SnapmakerU1-Extended-Firmware-GUI-Flasher)
+    # Use /releases list (not /releases/latest) so prereleases are included
     GITHUB_USER = "paxx12"
     GITHUB_REPO = "SnapmakerU1-Extended-Firmware"
     GITHUB_API = f"https://api.github.com/repos/{GITHUB_USER}/{GITHUB_REPO}"
-    GITHUB_RELEASES = f"{GITHUB_API}/releases/latest"
+    GITHUB_RELEASES = f"{GITHUB_API}/releases"
     
     BAUD_RATES = [115200, 250000, 500000, 1000000]
     DEFAULT_BAUD = 115200
@@ -45,7 +46,6 @@ class SnapmakerU1Flasher:
         self.bundled_firmware_path = None
         self.bundled_firmware_version = None
         self.latest_firmware_version = None
-        self.base_firmware_url = None
         self.extended_firmware_url = None
         self.needs_update = False
         self.is_flashing = False
@@ -145,11 +145,7 @@ class SnapmakerU1Flasher:
         self.status_lbl = ttk.Label(row3, textvariable=self.status_var, font=('Segoe UI', 9, 'bold'))
         self.status_lbl.pack(side=tk.LEFT)
         
-        # Download buttons for base and extended
-        self.download_base_btn = ttk.Button(row3, text="📥 Download Base",
-                                            command=self.download_base, state=tk.DISABLED)
-        self.download_base_btn.pack(side=tk.RIGHT)
-        
+        # Download button - Extended only (basic profile removed in v1.2.0)
         self.download_ext_btn = ttk.Button(row3, text="📥 Download Extended",
                                            command=self.download_extended, state=tk.DISABLED)
         self.download_ext_btn.pack(side=tk.RIGHT, padx=(0,5))
@@ -305,50 +301,46 @@ class SnapmakerU1Flasher:
     def check_firmware_update(self):
         self._log("Checking GitHub for firmware updates...")
         self.latest_var.set("Checking...")
-        self.download_base_btn.config(state=tk.DISABLED)
         self.download_ext_btn.config(state=tk.DISABLED)
-        
+
         # Set socket timeout for this operation
         import socket
         old_timeout = socket.getdefaulttimeout()
         socket.setdefaulttimeout(15)
-        
+
         def check():
             try:
                 req = urllib.request.Request(self.GITHUB_RELEASES,
                     headers={'User-Agent': self.APP_NAME, 'Accept': 'application/vnd.github.v3+json'})
-                
+
                 with urllib.request.urlopen(req, timeout=12) as resp:
-                    data = json.loads(resp.read().decode())
-                
+                    releases = json.loads(resp.read().decode())
+
+                # Use the most recent release (index 0), including prereleases
+                data = releases[0] if releases else {}
+
                 self.latest_firmware_version = data.get('tag_name', 'unknown')
-                self.base_firmware_url = None
                 self.extended_firmware_url = None
-                
-                # Find firmware assets - look for base and extended
+
+                # Find extended firmware asset (basic profile removed in v1.2.0)
                 for asset in data.get('assets', []):
                     name = asset.get('name', '').lower()
                     url = asset.get('browser_download_url')
-                    if 'basic' in name or 'base' in name:
-                        self.base_firmware_url = url
-                    elif 'extended' in name:
+                    if 'extended' in name:
                         self.extended_firmware_url = url
-                
+                        break
+
                 # Also check release notes for firmware links
-                body = data.get('body', '')
-                if not self.base_firmware_url or not self.extended_firmware_url:
+                if not self.extended_firmware_url:
+                    body = data.get('body', '')
                     links = re.findall(r'https?://[^\s<>"]+\.(?:bin|hex|fw)', body)
                     for link in links:
-                        link_lower = link.lower()
-                        if 'basic' in link_lower or 'base' in link_lower:
-                            if not self.base_firmware_url:
-                                self.base_firmware_url = link
-                        elif 'extended' in link_lower:
-                            if not self.extended_firmware_url:
-                                self.extended_firmware_url = link
-                
+                        if 'extended' in link.lower():
+                            self.extended_firmware_url = link
+                            break
+
                 self.root.after(0, self._update_fw_status)
-                
+
             except urllib.error.HTTPError as e:
                 msg = "No releases" if e.code == 404 else f"HTTP {e.code}"
                 self.root.after(0, lambda: self._check_failed(msg))
@@ -357,7 +349,7 @@ class SnapmakerU1Flasher:
             finally:
                 # Reset socket timeout
                 socket.setdefaulttimeout(old_timeout)
-        
+
         threading.Thread(target=check, daemon=True).start()
     
     def _check_failed(self, msg):
@@ -365,9 +357,7 @@ class SnapmakerU1Flasher:
         self.status_var.set(f"❌ {msg}")
         self.status_lbl.config(foreground='red')
         self._log(f"Update check failed: {msg}", "error")
-        # Re-enable buttons if we have URLs cached
-        if self.base_firmware_url:
-            self.download_base_btn.config(state=tk.NORMAL)
+        # Re-enable button if we have a URL cached
         if self.extended_firmware_url:
             self.download_ext_btn.config(state=tk.NORMAL)
     
@@ -386,12 +376,7 @@ class SnapmakerU1Flasher:
         
         self.needs_update = needs
         
-        # Enable download buttons based on availability
-        if self.base_firmware_url:
-            self.download_base_btn.config(state=tk.NORMAL)
-        else:
-            self.download_base_btn.config(state=tk.DISABLED)
-            
+        # Enable download button based on availability
         if self.extended_firmware_url:
             self.download_ext_btn.config(state=tk.NORMAL)
         else:
@@ -406,10 +391,6 @@ class SnapmakerU1Flasher:
             self.status_lbl.config(foreground='green')
             self._log("Firmware is current")
     
-    def download_base(self):
-        """Download base firmware with progress tracking"""
-        self._download_firmware(self.base_firmware_url, "Base")
-    
     def download_extended(self):
         """Download extended firmware with progress tracking"""
         self._download_firmware(self.extended_firmware_url, "Extended")
@@ -421,7 +402,6 @@ class SnapmakerU1Flasher:
             return
         
         self._log(f"Downloading {variant} firmware...")
-        self.download_base_btn.config(state=tk.DISABLED)
         self.download_ext_btn.config(state=tk.DISABLED)
         self.prog_status_var.set(f"Downloading {variant}...")
         self.progress_var.set(0)
@@ -485,7 +465,6 @@ class SnapmakerU1Flasher:
         self.progress_var.set(100)
     
     def _dl_failed(self, err):
-        self.download_base_btn.config(state=tk.NORMAL if self.base_firmware_url else tk.DISABLED)
         self.download_ext_btn.config(state=tk.NORMAL if self.extended_firmware_url else tk.DISABLED)
         self.status_var.set("❌ Download failed")
         self.status_lbl.config(foreground='red')

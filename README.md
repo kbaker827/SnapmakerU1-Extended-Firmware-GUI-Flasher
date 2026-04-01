@@ -1,6 +1,6 @@
 # Snapmaker U1 Extended Firmware Flasher
 
-[![Version](https://img.shields.io/badge/version-2.2.3-blue.svg)](https://github.com/kbaker827/SnapmakerU1-Extended-Firmware-GUI-Flasher)
+[![Version](https://img.shields.io/badge/version-2.3.0-blue.svg)](https://github.com/kbaker827/SnapmakerU1-Extended-Firmware-GUI-Flasher)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)]()
 
@@ -9,9 +9,8 @@ A cross-platform GUI application for flashing firmware to Snapmaker U1 3D printe
 ## Features
 
 - 📦 **Embedded firmware** - No browsing needed, firmware included!
-- 🔄 **Auto-update checking** - Checks paxx12's repo for latest firmware on startup
+- 🔄 **Auto-update checking** - Checks paxx12's repo for latest firmware on startup (including prereleases)
 - 📊 **Download progress bar** - Visual feedback during firmware downloads
-- 🔀 **Base & Extended variants** - Download either firmware variant
 - 🔌 **Auto-detect serial ports** - Finds your printer automatically
 - 📈 **Flash progress tracking** - Real-time flash progress
 - 📝 **Detailed logging** - See exactly what's happening
@@ -19,16 +18,17 @@ A cross-platform GUI application for flashing firmware to Snapmaker U1 3D printe
 - 🖥️ **Cross-platform** - Works on Windows, macOS, and Linux
 - ⏱️ **Timeout protection** - Won't get stuck on network checks
 
-## What's New in v2.2.3
+## What's New in v2.3.0
 
-### Latest Features
+### Latest Changes
+✨ **Prerelease detection** - Now checks all releases (including prereleases) so v1.2.0 and beyond are detected
+✨ **Removed Base firmware** - The basic firmware profile was dropped in paxx12's v1.2.0; download UI now reflects this
+
+### Previous (v2.2.3)
 ✨ **Proper Window Sizing** - All buttons visible immediately, no resizing needed (800x750)
 ✨ **Timeout Protection** - No more getting stuck on "Checking...", 15-second timeout
 ✨ **Download Progress Bar** - Visual feedback during firmware downloads
-✨ **Base & Extended Firmware** - Download either variant from paxx12's releases
 ✨ **Fixed Browse Button** - File dialog opens immediately when selected
-
-### Previous Features
 ✨ **Embedded Firmware** - Firmware bundled with the app, no separate download needed
 ✨ **GitHub Auto-Check** - Checks paxx12's repo for firmware updates on startup
 ✨ **Smart Version Comparison** - Compares versions and alerts on updates
@@ -66,8 +66,8 @@ python snapmaker_u1_flasher.py
 4. **Select firmware source:**
    - **Use Bundled** - Flash the included firmware (fastest)
    - **Browse File** - Select your own firmware file (.bin, .hex, .elf)
-5. **Or download latest:** Click **"📥 Download Base"** or **"📥 Download Extended"** to download from paxx12's repo
-5. **Click "Flash Firmware"**
+5. **Or download latest:** Click **"📥 Download Extended"** to download the latest Extended firmware from paxx12's repo
+6. **Click "Flash Firmware"**
 6. **Wait for completion** - Do not disconnect!
 
 ## Credits
